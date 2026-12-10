@@ -226,6 +226,22 @@ body {
   border-color: var(--text);
 }
 
+.lang-select {
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  color: var(--text);
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+}
+
+.lang-select:focus {
+  border-color: var(--primary);
+}
+
 .settings-wrap {
   position: relative;
 }

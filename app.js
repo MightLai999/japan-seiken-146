@@ -1,5 +1,6 @@
 (() => {
   const DATA = window.SEIKEN_DATA;
+  const I18N = window.SEIKEN_I18N;
   const LAYOUT = window.SEIKEN_MAP_LAYOUT;
   const REGIONS = DATA.regions;
   const LEVELS = DATA.meta.levels;
@@ -11,6 +12,7 @@
   const PREF_STORAGE_KEY = "seiken146_prefectureScores_v1";
   const LEGACY_STORAGE_KEY = "seiken146_scores_v1";
   const NICKNAME_KEY = "seiken146_nickname_v1";
+  const LANG_KEY = "seiken146_lang_v1";
 
   // 8 大區域鄰接關係
   const GROUP_ADJACENCY = {
@@ -113,6 +115,7 @@
 
   // App state
   const state = {
+    lang: ["zh-TW", "ja", "en"].includes(localStorage.getItem(LANG_KEY)) ? localStorage.getItem(LANG_KEY) : "zh-TW",
     subRegionScores: loadJsonObject(SUB_STORAGE_KEY, LEGACY_STORAGE_KEY),
     prefectureScores: loadJsonObject(PREF_STORAGE_KEY),
     nickname: truncateHalfWidth(localStorage.getItem(NICKNAME_KEY) || ""),
@@ -141,6 +144,7 @@
   const cityLegendEl = document.getElementById("city-legend");
   const sharedBannerEl = document.getElementById("shared-banner");
   const shareUrlBtn = document.getElementById("btn-share-url");
+  const langSelect = document.getElementById("lang-select");
   const nicknameInput = document.getElementById("nickname-input");
   const nicknameCounter = document.getElementById("nickname-counter");
   const settingsBtn = document.getElementById("btn-settings-toggle");
@@ -152,6 +156,54 @@
   const pickerNote = document.getElementById("picker-note");
   const pickerOptions = document.getElementById("picker-options");
   const toastEl = document.getElementById("toast");
+
+  // ==================== i18n Helpers ====================
+  function t(key, ...args) {
+    const dict = I18N.ui[state.lang] || I18N.ui["zh-TW"];
+    const val = dict[key];
+    return typeof val === "function" ? val(...args) : val ?? key;
+  }
+
+  function tGroup(groupKey) {
+    return I18N.groups[groupKey]?.[state.lang] || groupKey;
+  }
+
+  function tPref(prefCode) {
+    return I18N.prefs[prefCode]?.[state.lang] || PREF_MAP[prefCode]?.prefName || prefCode;
+  }
+
+  function tLevel(level) {
+    const dict = I18N.ui[state.lang] || I18N.ui["zh-TW"];
+    return dict.levels[level] || { label: String(level), short: String(level) };
+  }
+
+  function tRegion(r) {
+    if (state.lang === "en" && window.SEIKEN_REGIONS_EN && window.SEIKEN_REGIONS_EN[r.id]) {
+      return window.SEIKEN_REGIONS_EN[r.id];
+    }
+    if (state.lang === "ja") {
+      const noteJa = r.note
+        .replace("氣象廳一次細分區", "気象庁一次細分区域")
+        .replace("觀光生活圈微調拆分", "観光生活圏の微調整")
+        .replace("離島生活圈微調拆分", "離島生活圏の微調整")
+        .replace("離島生活圈合併", "離島生活圏の統合");
+      return { name: r.name, landmarks: r.landmarks, note: noteJa };
+    }
+    return { name: r.name, landmarks: r.landmarks, note: r.note };
+  }
+
+  function applyStaticI18n() {
+    document.documentElement.lang = state.lang === "zh-TW" ? "zh-Hant" : state.lang;
+    document.title = t("docTitle");
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    nicknameInput.placeholder = t("nicknamePlaceholder");
+    document.getElementById("table-search").placeholder = t("searchPlaceholder");
+    document.getElementById("btn-level-up").title = t("levelUpTitle");
+    document.getElementById("btn-level-down").title = t("levelDownTitle");
+    langSelect.value = state.lang;
+  }
 
   function updateNicknameCounter() {
     if (nicknameCounter) {
@@ -303,11 +355,11 @@
     }
 
     const onCopied = () => {
-      showToast("已複製分享網址！");
-      shareUrlBtn.textContent = "已複製 ✓";
+      showToast(t("toastCopied"));
+      shareUrlBtn.textContent = t("shareCopied");
       clearTimeout(shareBtnTimer);
       shareBtnTimer = setTimeout(() => {
-        shareUrlBtn.textContent = "🔗 分享網址";
+        shareUrlBtn.textContent = t("shareBtn");
       }, 2000);
     };
 
@@ -537,7 +589,7 @@
     const c1 = document.createElement("button");
     c1.type = "button";
     c1.className = `crumb-btn${state.zoomLevel === 1 ? " active" : ""}`;
-    c1.textContent = "L1 全國";
+    c1.textContent = t("l1Crumb");
     if (state.zoomLevel !== 1) c1.addEventListener("click", goToL1);
     crumbEl.appendChild(c1);
 
@@ -550,7 +602,7 @@
       const c2 = document.createElement("button");
       c2.type = "button";
       c2.className = `crumb-btn${state.zoomLevel === 2 ? " active" : ""}`;
-      c2.textContent = `L2 ${state.activeGroup}`;
+      c2.textContent = `L2 ${tGroup(state.activeGroup)}`;
       if (state.zoomLevel !== 2) c2.addEventListener("click", () => goToL2(state.activeGroup));
       crumbEl.appendChild(c2);
     }
@@ -561,11 +613,10 @@
       sep2.textContent = "›";
       crumbEl.appendChild(sep2);
 
-      const pref = PREF_MAP[state.activePrefCode];
       const c3 = document.createElement("button");
       c3.type = "button";
       c3.className = "crumb-btn active";
-      c3.textContent = `L3 ${pref.prefName}`;
+      c3.textContent = `L3 ${tPref(state.activePrefCode)}`;
       crumbEl.appendChild(c3);
     }
 
@@ -666,7 +717,7 @@
       "font-size": 18,
       "font-weight": 800
     });
-    okText.textContent = ok.label;
+    okText.textContent = t("okinawaLabel");
     okGroup.appendChild(okText);
     viewport.appendChild(okGroup);
 
@@ -827,9 +878,9 @@
       });
       const prefPct = Math.round((prefTotal / 235) * 100);
       const subPct = Math.round((subTotal / 730) * 100);
-      const displayName = state.nickname.trim() || "我的日本足跡";
-      const line2Text = `制縣等級：${prefTotal} / 235（${prefPct}%）`;
-      const line3Text = `制縣PLUS等級：${subTotal} / 730（${subPct}%）`;
+      const displayName = state.nickname.trim() || t("defaultDisplayName");
+      const line2Text = t("summarySeiken", prefTotal, prefPct);
+      const line3Text = t("summaryPlus", subTotal, subPct);
 
       const nameFontSize = 44;
       const baseScoreSize = 30;
@@ -892,10 +943,13 @@
       // L1（日本全圖）：使用統一的都道府縣主島幾何中心 + 偏移定位
       PREFECTURES.forEach((p) => {
         const { x: cx, y: cy } = getPrefLabelPos(p.prefCode);
-        const shortPref = p.prefName.replace(/[都府縣]$/, "");
-        const fontSize = p.prefCode === "01" ? 28 : shortPref.length >= 3 ? 15.5 : 18;
-        const padX = p.prefCode === "01" ? 12 : 7;
-        const badgeW = shortPref.length * fontSize + padX * 2;
+        const shortPref = tPref(p.prefCode);
+        const isEn = state.lang === "en";
+        const fontSize = isEn
+          ? p.prefCode === "01" ? 18 : 11
+          : p.prefCode === "01" ? 28 : shortPref.length >= 3 ? 15.5 : 18;
+        const padX = isEn ? 5 : p.prefCode === "01" ? 12 : 7;
+        const badgeW = isEn ? Math.round(shortPref.length * fontSize * 0.62 + padX * 2) : shortPref.length * fontSize + padX * 2;
         const badgeH = Math.round(fontSize * 1.4);
 
         const g = createSvgEl("g", { class: "l2-badge" });
@@ -933,8 +987,9 @@
       const groupPrefs = PREFECTURES.filter((p) => p.group === state.activeGroup);
       groupPrefs.forEach((p) => {
         const center = getPrefLabelPos(p.prefCode);
-        const shortPref = p.prefName.replace(/[都府縣]$/, "");
-        const badgeW = Math.max(38, shortPref.length * 13 + 14);
+        const shortPref = tPref(p.prefCode);
+        const isEn = state.lang === "en";
+        const badgeW = isEn ? Math.max(42, Math.round(shortPref.length * 6.8 + 12)) : Math.max(38, shortPref.length * 13 + 14);
         const badgeH = 20;
 
         const g = createSvgEl("g", { class: "l2-badge" });
@@ -1069,13 +1124,13 @@
         const p = PREF_MAP[pCode];
         if (!p) return;
         const center = getPrefAnchorCenter(pCode);
-        const shortPref = p.prefName.replace(/[縣府]$/, "").replace("東京都", "東京");
+        const shortPref = tPref(pCode);
         const text = createSvgEl("text", {
           x: center.x,
           y: center.y,
           fill: "#1E293B",
           opacity: 0.65,
-          "font-size": 10,
+          "font-size": state.lang === "en" ? 8 : 10,
           class: "tile-label"
         });
         text.textContent = shortPref;
@@ -1124,7 +1179,7 @@
   function renderStatsAndLegend() {
     const stats = computeStats();
     document.getElementById("score-mode-label").textContent =
-      state.mode === "detail" ? "細分區總分" : "47 都道府縣總分";
+      state.mode === "detail" ? t("scoreModeDetail") : t("scoreModePref");
     document.getElementById("stat-score").textContent = stats.totalScore;
     document.getElementById("stat-max-score").textContent = `/ ${stats.maxScore}`;
     document.getElementById("stat-rate").textContent = `${stats.rate}%`;
@@ -1135,6 +1190,7 @@
     const legendList = document.getElementById("legend-list");
     legendList.innerHTML = "";
     LEVELS.forEach((lvl) => {
+      const tLvl = tLevel(lvl.level);
       const item = document.createElement("button");
       item.type = "button";
       item.className = `legend-item${state.highlightLevel === lvl.level ? " active" : ""}`;
@@ -1142,8 +1198,8 @@
         <div class="legend-left">
           <span class="legend-swatch" style="background:${lvl.color}"></span>
           <div>
-            <div class="legend-name">${lvl.label}</div>
-            <div class="legend-pts">等級 ${lvl.level}（${lvl.level} 分）</div>
+            <div class="legend-name">${tLvl.label}</div>
+            <div class="legend-pts">${t("levelPts", lvl.level)}</div>
           </div>
         </div>
         <span class="legend-count">${stats.counts[lvl.level]}</span>
@@ -1177,31 +1233,30 @@
 
     if (target.type === "region") {
       const r = REGION_MAP[target.id];
+      const tr = tRegion(r);
       currentLvl = getSubRegionLevel(r.id);
-      pickerTitle.textContent = `${r.prefName} - ${r.name}`;
-      pickerLandmarks.textContent = `代表地標：${r.landmarks}`;
-      pickerNote.textContent = `${r.id}｜${r.note}`;
+      pickerTitle.textContent = `${tPref(r.prefCode)} - ${tr.name}`;
+      pickerLandmarks.textContent = t("pickerLandmarks", tr.landmarks);
+      pickerNote.textContent = `${r.id}｜${tr.note}`;
     } else {
       const pref = PREF_MAP[target.prefCode];
       const directLvl = getPrefDirectLevel(pref.prefCode);
       const subMax = getPrefSubMaxLevel(pref.prefCode);
       currentLvl = directLvl;
-      pickerTitle.textContent = `${pref.prefName}（47 縣獨立設定）`;
-      pickerLandmarks.textContent = `包含 ${pref.regions.length} 個細分區：${pref.regions.map((x) => x.name).join("、")}`;
-      pickerNote.textContent =
-        subMax > 0
-          ? `僅更新都道府縣紀錄（不覆蓋細分區）。目前細分區最高分：${subMax} 分，顯示取兩者較高值。`
-          : "僅更新都道府縣獨立紀錄，絕不影響 146 細分區資料。";
+      pickerTitle.textContent = t("pickerPrefTitle", tPref(pref.prefCode));
+      pickerLandmarks.textContent = t("pickerPrefSub", pref.regions.length, pref.regions.map((x) => tRegion(x).name).join(state.lang === "en" ? ", " : "、"));
+      pickerNote.textContent = subMax > 0 ? t("pickerPrefNoteSub", subMax) : t("pickerPrefNoteClean");
     }
 
     pickerOptions.innerHTML = "";
     LEVELS.forEach((lvl) => {
+      const tLvl = tLevel(lvl.level);
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `picker-btn${lvl.level === currentLvl ? " selected" : ""}`;
       btn.style.background = lvl.color;
       btn.style.color = lvl.textColor;
-      btn.innerHTML = `<span>${lvl.level} 分｜${lvl.label}</span><span>${lvl.level === currentLvl ? "✓" : ""}</span>`;
+      btn.innerHTML = `<span>${t("pickerPts", lvl.level, tLvl.label)}</span><span>${lvl.level === currentLvl ? "✓" : ""}</span>`;
       btn.addEventListener("click", () => {
         if (target.type === "region") {
           state.subRegionScores[target.id] = lvl.level;
@@ -1250,7 +1305,7 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `region-tab${state.tableGroup === g ? " active" : ""}`;
-      btn.textContent = `${g}（${count}）`;
+      btn.textContent = `${g === "全部" ? t("allGroup") : tGroup(g)}（${count}）`;
       btn.addEventListener("click", () => {
         state.tableGroup = g;
         renderRegionTabs();
@@ -1266,13 +1321,14 @@
       if (state.tableGroup !== "全部" && r.group !== state.tableGroup) return false;
       if (state.onlyCustomSplit && !r.customSplit) return false;
       if (kw) {
-        const hay = `${r.id} ${r.group} ${r.prefName} ${r.name} ${r.landmarks} ${r.note}`.toLowerCase();
+        const tr = tRegion(r);
+        const hay = `${r.id} ${r.group} ${tGroup(r.group)} ${r.prefName} ${tPref(r.prefCode)} ${r.name} ${tr.name} ${r.landmarks} ${tr.landmarks} ${tr.note}`.toLowerCase();
         if (!hay.includes(kw)) return false;
       }
       return true;
     });
 
-    document.getElementById("table-result-count").textContent = `顯示 ${filtered.length} / ${REGIONS.length} 筆`;
+    document.getElementById("table-result-count").textContent = t("resultCount", filtered.length, REGIONS.length);
 
     const tbody = document.getElementById("region-table-body");
     tbody.innerHTML = "";
@@ -1280,18 +1336,19 @@
     filtered.forEach((r) => {
       const lvl = getSubRegionLevel(r.id);
       const lvlInfo = LEVEL_MAP[lvl];
+      const trData = tRegion(r);
       const tr = document.createElement("tr");
 
       tr.innerHTML = `
         <td><span class="code-badge">${r.id}</span></td>
-        <td>${r.group}</td>
-        <td><strong>${r.prefName}</strong></td>
+        <td>${tGroup(r.group)}</td>
+        <td><strong>${tPref(r.prefCode)}</strong></td>
         <td>
-          ${r.name}
-          ${r.customSplit ? '<span class="custom-tag">旅遊微調</span>' : ""}
+          ${trData.name}
+          ${r.customSplit ? `<span class="custom-tag">${t("customTag")}</span>` : ""}
         </td>
-        <td>${r.landmarks}</td>
-        <td>${r.note}</td>
+        <td>${trData.landmarks}</td>
+        <td>${trData.note}</td>
         <td></td>
       `;
 
@@ -1301,9 +1358,10 @@
       select.style.color = lvlInfo.textColor;
 
       LEVELS.forEach((l) => {
+        const tLvl = tLevel(l.level);
         const opt = document.createElement("option");
         opt.value = l.level;
-        opt.textContent = `${l.level} 分・${l.shortLabel}`;
+        opt.textContent = t("selectOpt", l.level, tLvl.short);
         opt.style.background = "#ffffff";
         opt.style.color = "#0f172a";
         if (l.level === lvl) opt.selected = true;
@@ -1619,6 +1677,15 @@
       if (!isComposing) syncNickname();
     });
 
+    // 語言切換
+    langSelect.addEventListener("change", () => {
+      state.lang = langSelect.value;
+      localStorage.setItem(LANG_KEY, state.lang);
+      applyStaticI18n();
+      renderRegionTabs();
+      renderAll();
+    });
+
     // 分享網址按鈕
     shareUrlBtn.addEventListener("click", copyShareUrl);
 
@@ -1703,6 +1770,7 @@
   }
 
   applyHashFromUrl();
+  applyStaticI18n();
   initEvents();
   renderRegionTabs();
   renderAll();
