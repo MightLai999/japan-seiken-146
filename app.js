@@ -181,15 +181,40 @@
     if (state.lang === "en" && window.SEIKEN_REGIONS_EN && window.SEIKEN_REGIONS_EN[r.id]) {
       return window.SEIKEN_REGIONS_EN[r.id];
     }
-    if (state.lang === "ja") {
-      const noteJa = r.note
-        .replace("氣象廳一次細分區", "気象庁一次細分区域")
-        .replace("觀光生活圈微調拆分", "観光生活圏の微調整")
-        .replace("離島生活圈微調拆分", "離島生活圏の微調整")
-        .replace("離島生活圈合併", "離島生活圏の統合");
-      return { name: r.name, landmarks: r.landmarks, note: noteJa };
+    if (state.lang === "ja" && window.SEIKEN_L3_I18N) {
+      const noteJa = window.SEIKEN_L3_I18N.toJa(
+        r.note
+          .replace("氣象廳一次細分區", "気象庁一次細分区域")
+          .replace("觀光生活圈微調拆分", "観光生活圏の微調整")
+          .replace("離島生活圈微調拆分", "離島生活圏の微調整")
+          .replace("離島生活圈合併", "離島生活圏の統合")
+      );
+      return {
+        name: window.SEIKEN_L3_I18N.toJa(r.name),
+        landmarks: window.SEIKEN_L3_I18N.toJa(r.landmarks),
+        note: noteJa
+      };
     }
     return { name: r.name, landmarks: r.landmarks, note: r.note };
+  }
+
+  function tRegionShort(r) {
+    if (state.lang === "en") {
+      const en = window.SEIKEN_REGIONS_EN && window.SEIKEN_REGIONS_EN[r.id];
+      return en ? en.name.replace(/\s*\([^)]*\)/g, "") : r.name;
+    }
+    const base = LAYOUT.shortNames[r.id] || r.name;
+    if (state.lang === "ja" && window.SEIKEN_L3_I18N) {
+      return window.SEIKEN_L3_I18N.toJa(base);
+    }
+    return base;
+  }
+
+  function tCityName(zhName) {
+    const entry = window.SEIKEN_L3_I18N && window.SEIKEN_L3_I18N.cities[zhName];
+    if (state.lang === "en") return entry?.en || zhName;
+    if (state.lang === "ja") return entry?.ja || (window.SEIKEN_L3_I18N ? window.SEIKEN_L3_I18N.toJa(zhName) : zhName);
+    return zhName;
   }
 
   function applyStaticI18n() {
@@ -810,15 +835,17 @@
       });
 
       const titleEl = createSvgEl("title");
+      const trInfo = tRegion(r);
+      const tLvlInfo = tLevel(lvl);
       if (vis.role === "adj-group") {
-        titleEl.textContent = `點擊切換至 L2 大區域：${r.group}`;
+        titleEl.textContent = `L2: ${tGroup(r.group)}`;
       } else if (vis.role === "adj-pref") {
-        titleEl.textContent = `點擊切換至 L3 鄰接縣市：${r.prefName}`;
+        titleEl.textContent = `L3: ${tPref(r.prefCode)}`;
       } else {
         titleEl.textContent =
           state.mode === "detail"
-            ? `${r.prefName} - ${r.name}（${lvlInfo.shortLabel} ${lvl}分）\n代表地標：${r.landmarks}`
-            : `${r.prefName}（顯示等級：${lvlInfo.shortLabel} ${lvl}分）`;
+            ? `${tPref(r.prefCode)} - ${trInfo.name} (${tLvlInfo.short} ${lvl})\n${trInfo.landmarks}`
+            : `${tPref(r.prefCode)} (${tLvlInfo.short} ${lvl})`;
       }
       rect.appendChild(titleEl);
 
@@ -1043,15 +1070,16 @@
         labelsLayer.appendChild(g);
       });
     } else if (state.zoomLevel === 3 && state.activePrefCode) {
-      // L3：縮減字級並建立防重疊排版規則（分區標題置於左上角，都市標示錯開於中下／右下區）
+      // L3：多語言細分區名稱與三級都市標示（英文模式適度縮減字級並維持上下錯位防重疊）
       const activePref = PREF_MAP[state.activePrefCode];
+      const isEn = state.lang === "en";
       activePref.regions.forEach((r) => {
-        const t = LAYOUT.tiles[r.id];
-        if (!t) return;
-        const [c, row, cw, ch] = t;
+        const tTile = LAYOUT.tiles[r.id];
+        if (!tTile) return;
+        const [c, row, cw, ch] = tTile;
         const lvl = state.mode === "detail" ? getSubRegionLevel(r.id) : getPrefEffectiveLevel(r.prefCode);
         const lvlInfo = LEVEL_MAP[lvl];
-        const shortName = LAYOUT.shortNames[r.id] || r.name;
+        const shortName = tRegionShort(r);
         const x0 = c * G;
         const y0 = row * G;
         const w = cw * G;
@@ -1060,10 +1088,12 @@
         const hasCities = cityList.length > 0;
 
         // 分區名稱與分數：有都市時固定置於左上角，無都市時置中
-        const titleFontSize = w <= 24 ? 4.5 : 5.6;
+        const titleFontSize = isEn
+          ? w <= 24 ? 3.2 : shortName.length >= 12 ? 3.6 : 4.2
+          : w <= 24 ? 4.5 : 5.6;
         const text = createSvgEl("text", {
-          x: hasCities ? x0 + 3 : x0 + w / 2,
-          y: hasCities ? y0 + 5.5 : y0 + h / 2,
+          x: hasCities ? x0 + 2.8 : x0 + w / 2,
+          y: hasCities ? y0 + 5 : y0 + h / 2,
           fill: lvlInfo.textColor,
           "font-size": titleFontSize,
           "font-weight": 700,
@@ -1074,11 +1104,12 @@
         text.textContent = state.mode === "detail" ? `${shortName}(${lvl})` : shortName;
         labelsLayer.appendChild(text);
 
-        // L3 主要都市三級符號：錯開於區塊中下區域，避免與左上標題或邊框重疊
+        // L3 主要都市三級符號：錯開於區塊中下區域，英文模式自動縮減字級避免超出邊界
         if (hasCities) {
           cityList.forEach((city, idx) => {
+            const cityLabel = tCityName(city.name);
             const safeMinY = y0 + Math.max(12, h * 0.48);
-            const safeMaxY = y0 + h - 5;
+            const safeMaxY = y0 + h - 4.5;
             let cy = y0 + h * city.ry;
             if (cityList.length >= 2) {
               const frac = idx === 0 ? 0.52 : 0.8;
@@ -1086,52 +1117,50 @@
             }
             cy = Math.min(safeMaxY, Math.max(safeMinY, cy));
 
-            const estLabelW = city.name.length * 4.8 + 6;
-            const minCx = x0 + 4.5;
-            const maxCx = Math.max(minCx, x0 + w - estLabelW - 2);
+            const charUnit = isEn ? 2.4 : 4.8;
+            const estLabelW = cityLabel.length * charUnit + 6;
+            const minCx = x0 + 4;
+            const maxCx = Math.max(minCx, x0 + w - estLabelW - 1.5);
             const cx = Math.min(maxCx, Math.max(minCx, x0 + w * city.rx - estLabelW * 0.3));
 
             const cg = createSvgEl("g", { class: "city-marker", style: "pointer-events:none" });
 
             if (city.tier === 1) {
-              // ◎ 雙同心圓 + 粗體字
-              cg.appendChild(createSvgEl("circle", { cx, cy, r: 2.3, fill: "#FFFFFF", stroke: "#0F172A", "stroke-width": 0.9 }));
-              cg.appendChild(createSvgEl("circle", { cx, cy, r: 0.95, fill: "#DC2626" }));
+              cg.appendChild(createSvgEl("circle", { cx, cy, r: 2.2, fill: "#FFFFFF", stroke: "#0F172A", "stroke-width": 0.9 }));
+              cg.appendChild(createSvgEl("circle", { cx, cy, r: 0.9, fill: "#DC2626" }));
               const ct = createSvgEl("text", {
-                x: cx + 3.4,
+                x: cx + 3.2,
                 y: cy,
                 fill: "#0F172A",
-                "font-size": 5.2,
+                "font-size": isEn ? 4.1 : 5.2,
                 "font-weight": 800,
                 class: "city-label"
               });
-              ct.textContent = city.name;
+              ct.textContent = cityLabel;
               cg.appendChild(ct);
             } else if (city.tier === 2) {
-              // ● 實心圓點 + 中等字體
-              cg.appendChild(createSvgEl("circle", { cx, cy, r: 1.55, fill: "#0F172A", stroke: "#FFFFFF", "stroke-width": 0.55 }));
+              cg.appendChild(createSvgEl("circle", { cx, cy, r: 1.5, fill: "#0F172A", stroke: "#FFFFFF", "stroke-width": 0.55 }));
               const ct = createSvgEl("text", {
-                x: cx + 2.8,
+                x: cx + 2.6,
                 y: cy,
                 fill: "#1E293B",
-                "font-size": 4.6,
+                "font-size": isEn ? 3.7 : 4.6,
                 "font-weight": 700,
                 class: "city-label"
               });
-              ct.textContent = city.name;
+              ct.textContent = cityLabel;
               cg.appendChild(ct);
             } else {
-              // ○ 空心小圓點 + 小字體
-              cg.appendChild(createSvgEl("circle", { cx, cy, r: 1.3, fill: "#FFFFFF", stroke: "#334155", "stroke-width": 0.7 }));
+              cg.appendChild(createSvgEl("circle", { cx, cy, r: 1.25, fill: "#FFFFFF", stroke: "#334155", "stroke-width": 0.7 }));
               const ct = createSvgEl("text", {
-                x: cx + 2.5,
+                x: cx + 2.3,
                 y: cy,
                 fill: "#334155",
-                "font-size": 4.1,
+                "font-size": isEn ? 3.4 : 4.1,
                 "font-weight": 600,
                 class: "city-label"
               });
-              ct.textContent = city.name;
+              ct.textContent = cityLabel;
               cg.appendChild(ct);
             }
             labelsLayer.appendChild(cg);
