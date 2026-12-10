@@ -13,6 +13,7 @@
   const LEGACY_STORAGE_KEY = "seiken146_scores_v1";
   const NICKNAME_KEY = "seiken146_nickname_v1";
   const LANG_KEY = "seiken146_lang_v1";
+  const FEEDBACK_KEY = "seiken146_feedback_v1";
 
   // 8 大區域鄰接關係
   const GROUP_ADJACENCY = {
@@ -143,12 +144,14 @@
   const mapWrapEl = document.getElementById("map-svg-wrap");
   const cityLegendEl = document.getElementById("city-legend");
   const sharedBannerEl = document.getElementById("shared-banner");
+  const btnShowShared = document.getElementById("btn-show-shared");
   const shareUrlBtn = document.getElementById("btn-share-url");
-  const langSelect = document.getElementById("lang-select");
+  const panelLeft = document.getElementById("panel-left");
+  const panelRight = document.getElementById("panel-right");
+  const btnShowLeft = document.getElementById("btn-show-left");
+  const btnShowRight = document.getElementById("btn-show-right");
   const nicknameInput = document.getElementById("nickname-input");
   const nicknameCounter = document.getElementById("nickname-counter");
-  const settingsBtn = document.getElementById("btn-settings-toggle");
-  const settingsPopover = document.getElementById("settings-popover");
   const pickerEl = document.getElementById("level-picker");
   const pickerBackdrop = document.getElementById("picker-backdrop");
   const pickerTitle = document.getElementById("picker-title");
@@ -225,9 +228,11 @@
     });
     nicknameInput.placeholder = t("nicknamePlaceholder");
     document.getElementById("table-search").placeholder = t("searchPlaceholder");
-    document.getElementById("btn-level-up").title = t("levelUpTitle");
-    document.getElementById("btn-level-down").title = t("levelDownTitle");
-    langSelect.value = state.lang;
+    const fbMsgEl = document.getElementById("fb-msg");
+    if (fbMsgEl) fbMsgEl.placeholder = t("fbPlaceholder");
+    document.querySelectorAll(".lang-pill").forEach((pill) => {
+      pill.classList.toggle("active", pill.dataset.lang === state.lang);
+    });
   }
 
   function updateNicknameCounter() {
@@ -359,9 +364,11 @@
     if (hasLocal) {
       state.isViewingShared = true;
       sharedBannerEl.classList.remove("hidden");
+      btnShowShared.classList.add("hidden");
     } else {
       state.isViewingShared = false;
       sharedBannerEl.classList.add("hidden");
+      btnShowShared.classList.add("hidden");
       saveSubRegionScores();
       savePrefectureScores();
       localStorage.setItem(NICKNAME_KEY, state.nickname);
@@ -565,9 +572,35 @@
     }
 
     const bbox = computeBoundingBox(targetRegions);
-    // 四周保留 8% 留白 -> 可用區域為 84%
-    const usableW = vw * 0.84;
-    const usableH = vh * 0.84;
+
+    // 納入 2.5D 立體側壁厚度 (+5, +10) 與上下膠囊標籤安全延伸空間
+    bbox.minX -= 14;
+    bbox.minY -= 20;
+    bbox.maxX += 18;
+    bbox.maxY += 22;
+
+    // 若目標包含沖繩縣，將沖繩虛線外框與上方標題完整納入邊界盒
+    const hasOkinawa = targetRegions.some((r) => r.prefCode === "47");
+    if (hasOkinawa && LAYOUT.okinawaBox) {
+      const ok = LAYOUT.okinawaBox;
+      bbox.minX = Math.min(bbox.minX, ok.x - 10);
+      bbox.minY = Math.min(bbox.minY, ok.y - 16);
+      bbox.maxX = Math.max(bbox.maxX, ok.x + ok.width + 10);
+      bbox.maxY = Math.max(bbox.maxY, ok.y + ok.height + 14);
+    }
+
+    // L1 納入左上方個人足跡摘要白卡範圍
+    if (state.zoomLevel === 1) {
+      bbox.minX = Math.min(bbox.minX, -90);
+      bbox.minY = Math.min(bbox.minY, 45);
+    }
+
+    bbox.width = bbox.maxX - bbox.minX;
+    bbox.height = bbox.maxY - bbox.minY;
+
+    // 上下預留 10%（可用 80%）、左右預留 9%（可用 82%）安全留白
+    const usableW = vw * 0.82;
+    const usableH = vh * 0.8;
     const scale = Math.min(usableW / bbox.width, usableH / bbox.height);
     const cx = (bbox.minX + bbox.maxX) / 2;
     const cy = (bbox.minY + bbox.maxY) / 2;
@@ -919,8 +952,8 @@
       const estW3 = getHalfWidthLen(line3Text) * (plusScoreSize * 0.56);
       const cardW = Math.max(520, Math.ceil(Math.max(estW1, estW2, estW3)) + 64);
       const cardH = 220;
-      const cardX = -10;
-      const cardY = 80;
+      const cardX = -80;
+      const cardY = 60;
 
       const summaryG = createSvgEl("g", { id: "l1-summary-overlay", style: "pointer-events:none" });
       summaryG.appendChild(
@@ -975,17 +1008,17 @@
         const isEn = state.lang === "en";
 
         if (isEn) {
-          let fontSize = 15.5;
-          if (p.prefCode === "01") fontSize = 26;
-          else if (shortPref.length >= 8) fontSize = 12.5;
-          else if (shortPref.length >= 6) fontSize = 14.2;
+          let fontSize = 23;
+          if (p.prefCode === "01") fontSize = 39;
+          else if (shortPref.length >= 8) fontSize = 18.5;
+          else if (shortPref.length >= 6) fontSize = 21;
 
           const text = createSvgEl("text", {
             x: cx,
             y: cy,
             "font-size": fontSize,
             class: "l1-pref-label",
-            style: "cursor:pointer; pointer-events:auto;"
+            style: `cursor:pointer; pointer-events:auto;${shortPref.length >= 8 ? " letter-spacing:-0.4px;" : ""}`
           });
           text.textContent = shortPref;
           text.addEventListener("click", (e) => {
@@ -994,10 +1027,11 @@
           });
           labelsLayer.appendChild(text);
         } else {
-          const fontSize = p.prefCode === "01" ? 28 : shortPref.length >= 3 ? 15.5 : 18;
-          const padX = p.prefCode === "01" ? 12 : 7;
-          const badgeW = shortPref.length * fontSize + padX * 2;
-          const badgeH = Math.round(fontSize * 1.4);
+          // 繁中與日文版字級同步放大 20%（×1.2）
+          const fontSize = p.prefCode === "01" ? 33.6 : shortPref.length >= 3 ? 18.6 : 21.6;
+          const padX = p.prefCode === "01" ? 13 : 6;
+          const badgeW = Math.round(shortPref.length * fontSize + padX * 2);
+          const badgeH = Math.round(fontSize * 1.36);
 
           const g = createSvgEl("g", { class: "l2-badge" });
           g.appendChild(
@@ -1087,37 +1121,78 @@
         const cityList = (LAYOUT.cities && LAYOUT.cities[r.id]) || [];
         const hasCities = cityList.length > 0;
 
-        // 分區名稱與分數：有都市時固定置於左上角，無都市時置中
-        const titleFontSize = isEn
-          ? w <= 24 ? 3.2 : shortName.length >= 12 ? 3.6 : 4.2
-          : w <= 24 ? 4.5 : 5.6;
-        const text = createSvgEl("text", {
-          x: hasCities ? x0 + 2.8 : x0 + w / 2,
-          y: hasCities ? y0 + 5 : y0 + h / 2,
-          fill: lvlInfo.textColor,
-          "font-size": titleFontSize,
-          "font-weight": 700,
-          "text-anchor": hasCities ? "start" : "middle",
-          "dominant-baseline": "central",
-          style: "pointer-events:none"
-        });
-        text.textContent = state.mode === "detail" ? `${shortName}(${lvl})` : shortName;
-        labelsLayer.appendChild(text);
+        // 分區名稱與分數：英文模式支援智慧換行並放大字級（+30%），避免長字被過度壓縮
+        const fullTitleText = state.mode === "detail" ? `${shortName} (${lvl})` : shortName;
+        if (isEn) {
+          const maxChars = Math.max(8, Math.floor((w - 5) / 2.9));
+          const words = fullTitleText.split(/\s+/);
+          const lines = [];
+          let cur = "";
+          words.forEach((word) => {
+            if (!cur) cur = word;
+            else if ((cur + " " + word).length <= maxChars) cur += " " + word;
+            else {
+              lines.push(cur);
+              cur = word;
+            }
+          });
+          if (cur) lines.push(cur);
 
-        // L3 主要都市三級符號：錯開於區塊中下區域，英文模式自動縮減字級避免超出邊界
+          const baseSize = w <= 24 ? 4.2 : lines.length >= 3 ? 4.3 : 5.2;
+          const lineH = baseSize * 1.18;
+          const startY = hasCities
+            ? y0 + 4.8
+            : y0 + h / 2 - ((lines.length - 1) * lineH) / 2;
+
+          const text = createSvgEl("text", {
+            x: hasCities ? x0 + 2.8 : x0 + w / 2,
+            y: startY,
+            fill: lvlInfo.textColor,
+            "font-size": baseSize,
+            "font-weight": 700,
+            "text-anchor": hasCities ? "start" : "middle",
+            "dominant-baseline": "central",
+            style: "pointer-events:none"
+          });
+          lines.forEach((ln, li) => {
+            const tspan = createSvgEl("tspan", {
+              x: hasCities ? x0 + 2.8 : x0 + w / 2,
+              dy: li === 0 ? 0 : lineH
+            });
+            tspan.textContent = ln;
+            text.appendChild(tspan);
+          });
+          labelsLayer.appendChild(text);
+        } else {
+          const titleFontSize = w <= 24 ? 4.5 : 5.6;
+          const text = createSvgEl("text", {
+            x: hasCities ? x0 + 2.8 : x0 + w / 2,
+            y: hasCities ? y0 + 5 : y0 + h / 2,
+            fill: lvlInfo.textColor,
+            "font-size": titleFontSize,
+            "font-weight": 700,
+            "text-anchor": hasCities ? "start" : "middle",
+            "dominant-baseline": "central",
+            style: "pointer-events:none"
+          });
+          text.textContent = state.mode === "detail" ? `${shortName}(${lvl})` : shortName;
+          labelsLayer.appendChild(text);
+        }
+
+        // L3 主要都市三級符號：錯開於區塊中下區域，英文模式放大約 30% 提升可讀性
         if (hasCities) {
           cityList.forEach((city, idx) => {
             const cityLabel = tCityName(city.name);
-            const safeMinY = y0 + Math.max(12, h * 0.48);
+            const safeMinY = y0 + Math.max(isEn ? 15 : 12, h * (isEn ? 0.56 : 0.48));
             const safeMaxY = y0 + h - 4.5;
             let cy = y0 + h * city.ry;
             if (cityList.length >= 2) {
-              const frac = idx === 0 ? 0.52 : 0.8;
+              const frac = idx === 0 ? 0.56 : 0.82;
               cy = y0 + h * frac;
             }
             cy = Math.min(safeMaxY, Math.max(safeMinY, cy));
 
-            const charUnit = isEn ? 2.4 : 4.8;
+            const charUnit = isEn ? 3.0 : 4.8;
             const estLabelW = cityLabel.length * charUnit + 6;
             const minCx = x0 + 4;
             const maxCx = Math.max(minCx, x0 + w - estLabelW - 1.5);
@@ -1126,37 +1201,37 @@
             const cg = createSvgEl("g", { class: "city-marker", style: "pointer-events:none" });
 
             if (city.tier === 1) {
-              cg.appendChild(createSvgEl("circle", { cx, cy, r: 2.2, fill: "#FFFFFF", stroke: "#0F172A", "stroke-width": 0.9 }));
-              cg.appendChild(createSvgEl("circle", { cx, cy, r: 0.9, fill: "#DC2626" }));
+              cg.appendChild(createSvgEl("circle", { cx, cy, r: 2.3, fill: "#FFFFFF", stroke: "#0F172A", "stroke-width": 0.9 }));
+              cg.appendChild(createSvgEl("circle", { cx, cy, r: 0.95, fill: "#DC2626" }));
               const ct = createSvgEl("text", {
-                x: cx + 3.2,
+                x: cx + 3.4,
                 y: cy,
                 fill: "#0F172A",
-                "font-size": isEn ? 4.1 : 5.2,
+                "font-size": isEn ? 5.2 : 5.2,
                 "font-weight": 800,
                 class: "city-label"
               });
               ct.textContent = cityLabel;
               cg.appendChild(ct);
             } else if (city.tier === 2) {
-              cg.appendChild(createSvgEl("circle", { cx, cy, r: 1.5, fill: "#0F172A", stroke: "#FFFFFF", "stroke-width": 0.55 }));
+              cg.appendChild(createSvgEl("circle", { cx, cy, r: 1.55, fill: "#0F172A", stroke: "#FFFFFF", "stroke-width": 0.55 }));
               const ct = createSvgEl("text", {
-                x: cx + 2.6,
+                x: cx + 2.7,
                 y: cy,
                 fill: "#1E293B",
-                "font-size": isEn ? 3.7 : 4.6,
+                "font-size": isEn ? 4.7 : 4.6,
                 "font-weight": 700,
                 class: "city-label"
               });
               ct.textContent = cityLabel;
               cg.appendChild(ct);
             } else {
-              cg.appendChild(createSvgEl("circle", { cx, cy, r: 1.25, fill: "#FFFFFF", stroke: "#334155", "stroke-width": 0.7 }));
+              cg.appendChild(createSvgEl("circle", { cx, cy, r: 1.3, fill: "#FFFFFF", stroke: "#334155", "stroke-width": 0.7 }));
               const ct = createSvgEl("text", {
-                x: cx + 2.3,
+                x: cx + 2.4,
                 y: cy,
                 fill: "#334155",
-                "font-size": isEn ? 3.4 : 4.1,
+                "font-size": isEn ? 4.3 : 4.1,
                 "font-weight": 600,
                 class: "city-label"
               });
@@ -1235,7 +1310,8 @@
     document.getElementById("stat-rate").textContent = `${stats.rate}%`;
     document.getElementById("stat-visited").textContent = `${stats.visited} / ${stats.totalUnits}`;
     document.getElementById("stat-stayed").textContent = `${stats.stayed}`;
-    document.getElementById("badge-detail-max").textContent = `${REGIONS.length * 5}`;
+    const badgeMax = document.getElementById("badge-detail-max");
+    if (badgeMax) badgeMax.textContent = `${REGIONS.length * 5}`;
 
     const legendList = document.getElementById("legend-list");
     legendList.innerHTML = "";
@@ -1599,8 +1675,7 @@
   }
 
   function closeSettingsPopover() {
-    settingsPopover.classList.add("hidden");
-    settingsBtn.setAttribute("aria-expanded", "false");
+    // No-op in floating glass panel layout
   }
 
   function renderAll() {
@@ -1630,6 +1705,24 @@
   }
 
   function initEvents() {
+    // 左右懸浮毛玻璃面板收摺／展開
+    let rightWasHidden = window.innerWidth < 900;
+    const setLeftCollapsed = (collapsed) => {
+      panelLeft.classList.toggle("hidden", collapsed);
+      btnShowLeft.classList.toggle("hidden", !collapsed);
+    };
+    const setRightCollapsed = (collapsed) => {
+      rightWasHidden = collapsed;
+      panelRight.classList.toggle("hidden", collapsed);
+      btnShowRight.classList.toggle("hidden", !collapsed);
+    };
+    if (window.innerWidth < 900) setRightCollapsed(true);
+
+    document.getElementById("btn-hide-left").addEventListener("click", () => setLeftCollapsed(true));
+    btnShowLeft.addEventListener("click", () => setLeftCollapsed(false));
+    document.getElementById("btn-hide-right").addEventListener("click", () => setRightCollapsed(true));
+    btnShowRight.addEventListener("click", () => setRightCollapsed(false));
+
     // Nav tabs
     document.querySelectorAll(".nav-tab").forEach((tab) => {
       tab.addEventListener("click", () => {
@@ -1643,8 +1736,8 @@
         document.getElementById("page-map").classList.toggle("active", isMap);
         document.getElementById("page-table").classList.toggle("active", !isMap);
         document.getElementById("map-zoom-nav").classList.toggle("hidden", !isMap);
-        document.getElementById("map-nav-divider").classList.toggle("hidden", !isMap);
-        document.getElementById("map-mode-switch-wrap").classList.toggle("hidden", !isMap);
+        panelRight.classList.toggle("hidden", !isMap || rightWasHidden);
+        btnShowRight.classList.toggle("hidden", !isMap || !rightWasHidden);
         if (isMap) {
           const rect = mapWrapEl.getBoundingClientRect();
           if (rect.width > 0 && rect.height > 0) {
@@ -1656,17 +1749,15 @@
       });
     });
 
-    // Settings popover
-    settingsBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const willOpen = settingsPopover.classList.contains("hidden");
-      settingsPopover.classList.toggle("hidden", !willOpen);
-      settingsBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
-    });
-    document.addEventListener("click", (e) => {
-      if (!settingsPopover.classList.contains("hidden") && !e.target.closest(".settings-wrap")) {
-        closeSettingsPopover();
-      }
+    // 語言切換三顆並列按鈕
+    document.querySelectorAll(".lang-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        state.lang = pill.dataset.lang;
+        localStorage.setItem(LANG_KEY, state.lang);
+        applyStaticI18n();
+        renderRegionTabs();
+        renderAll();
+      });
     });
 
     // Mode switch
@@ -1727,42 +1818,46 @@
       if (!isComposing) syncNickname();
     });
 
-    // 語言切換
-    langSelect.addEventListener("change", () => {
-      state.lang = langSelect.value;
-      localStorage.setItem(LANG_KEY, state.lang);
-      applyStaticI18n();
-      renderRegionTabs();
-      renderAll();
-    });
-
     // 分享網址按鈕
     shareUrlBtn.addEventListener("click", copyShareUrl);
 
-    // 分享地圖提示列操作
+    // 分享地圖左下角提示面板：收摺／展開與套用／返回操作
+    document.getElementById("btn-hide-shared").addEventListener("click", () => {
+      sharedBannerEl.classList.add("hidden");
+      if (state.isViewingShared) btnShowShared.classList.remove("hidden");
+    });
+
+    btnShowShared.addEventListener("click", () => {
+      btnShowShared.classList.add("hidden");
+      if (state.isViewingShared) sharedBannerEl.classList.remove("hidden");
+    });
+
     document.getElementById("btn-apply-shared").addEventListener("click", () => {
       state.isViewingShared = false;
       saveSubRegionScores();
       savePrefectureScores();
       localStorage.setItem(NICKNAME_KEY, state.nickname);
       sharedBannerEl.classList.add("hidden");
-      showToast("已套用並儲存為您的本地紀錄！");
+      btnShowShared.classList.add("hidden");
+      showToast(t("toastApplied"));
     });
 
     document.getElementById("btn-exit-shared").addEventListener("click", () => {
       state.isViewingShared = false;
       state.subRegionScores = loadJsonObject(SUB_STORAGE_KEY, LEGACY_STORAGE_KEY);
       state.prefectureScores = loadJsonObject(PREF_STORAGE_KEY);
-      state.nickname = localStorage.getItem(NICKNAME_KEY) || "";
+      state.nickname = truncateHalfWidth(localStorage.getItem(NICKNAME_KEY) || "");
       nicknameInput.value = state.nickname;
+      updateNicknameCounter();
       sharedBannerEl.classList.add("hidden");
+      btnShowShared.classList.add("hidden");
       try {
         history.replaceState(null, "", window.location.href.split("#")[0]);
       } catch {
         window.location.hash = "";
       }
       renderAll();
-      showToast("已返回您的本地紀錄");
+      showToast(t("toastExited"));
     });
 
     window.addEventListener("hashchange", () => {
@@ -1800,11 +1895,100 @@
       }
     });
 
+    // 意見留言板彈窗邏輯
+    const fbBackdrop = document.getElementById("feedback-backdrop");
+    const fbModal = document.getElementById("feedback-modal");
+    const fbNick = document.getElementById("fb-nick");
+    const fbType = document.getElementById("fb-type");
+    const fbMsg = document.getElementById("fb-msg");
+    const fbList = document.getElementById("fb-list");
+
+    const loadFeedbackList = () => {
+      try {
+        const raw = localStorage.getItem(FEEDBACK_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch {
+        return [];
+      }
+    };
+
+    const renderFeedbackList = () => {
+      const items = loadFeedbackList();
+      fbList.innerHTML = "";
+      if (items.length === 0) {
+        fbList.innerHTML = `<div class="fb-empty">${t("fbEmpty")}</div>`;
+        return;
+      }
+      items.slice(0, 20).forEach((item) => {
+        const div = document.createElement("div");
+        div.className = "fb-item";
+        div.innerHTML = `<div class="fb-item-meta"><span>${item.nick}｜${item.typeLabel}</span><span>${item.time}</span></div><div class="fb-item-msg"></div>`;
+        div.querySelector(".fb-item-msg").textContent = item.msg;
+        fbList.appendChild(div);
+      });
+    };
+
+    const openFeedback = () => {
+      fbNick.value = truncateHalfWidth(state.nickname || "");
+      renderFeedbackList();
+      fbBackdrop.classList.remove("hidden");
+      fbModal.classList.remove("hidden");
+    };
+
+    const closeFeedback = () => {
+      fbBackdrop.classList.add("hidden");
+      fbModal.classList.add("hidden");
+    };
+
+    document.getElementById("btn-open-feedback").addEventListener("click", openFeedback);
+    document.getElementById("feedback-close").addEventListener("click", closeFeedback);
+    fbBackdrop.addEventListener("click", closeFeedback);
+
+    fbNick.addEventListener("input", () => {
+      const tr = truncateHalfWidth(fbNick.value, MAX_NICKNAME_UNITS);
+      if (fbNick.value !== tr) fbNick.value = tr;
+    });
+
+    document.getElementById("btn-fb-submit").addEventListener("click", () => {
+      const msg = fbMsg.value.trim();
+      if (!msg) {
+        showToast(t("toastFbEmpty"));
+        return;
+      }
+      const nick = truncateHalfWidth(fbNick.value.trim()) || t("defaultDisplayName");
+      const typeLabel = fbType.options[fbType.selectedIndex]?.textContent || fbType.value;
+      const now = new Date().toLocaleString();
+      const items = loadFeedbackList();
+      items.unshift({ nick, typeLabel, msg, time: now });
+      localStorage.setItem(FEEDBACK_KEY, JSON.stringify(items.slice(0, 30)));
+      fbMsg.value = "";
+      renderFeedbackList();
+      showToast(t("toastFbSent"));
+    });
+
+    document.getElementById("btn-fb-copy").addEventListener("click", () => {
+      const msg = fbMsg.value.trim();
+      if (!msg) {
+        showToast(t("toastFbEmpty"));
+        return;
+      }
+      const nick = truncateHalfWidth(fbNick.value.trim()) || t("defaultDisplayName");
+      const typeLabel = fbType.options[fbType.selectedIndex]?.textContent || fbType.value;
+      const text = `[日本制縣PLUS ${typeLabel}] ${nick}: ${msg}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(t("toastFbCopied"))).catch(() => fallbackCopy(text, () => showToast(t("toastFbCopied"))));
+      } else {
+        fallbackCopy(text, () => showToast(t("toastFbCopied")));
+      }
+    });
+
     pickerBackdrop.addEventListener("click", closePicker);
     document.getElementById("picker-close").addEventListener("click", closePicker);
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         closePicker();
+        closeFeedback();
         closeSettingsPopover();
       }
     });
