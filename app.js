@@ -493,10 +493,11 @@
     return sumArea > 0 ? { x: sumX / sumArea, y: sumY / sumArea } : getPrefAnchorCenter(prefCode);
   }
 
-  // 統一 L1 / L2 都道府縣標籤定位（主島幾何中心 + 一致的密集區偏移微調）
+  // 統一 L1 / L2 都道府縣標籤定位（主島幾何中心 + 依語系套用密集區偏移微調）
   function getPrefLabelPos(prefCode) {
     const base = getPrefMainlandCenter(prefCode);
-    const [ox, oy] = (LAYOUT.l1LabelOffset && LAYOUT.l1LabelOffset[prefCode]) || [0, 0];
+    const offsetTable = state.lang === "en" && LAYOUT.l1LabelOffsetEn ? LAYOUT.l1LabelOffsetEn : LAYOUT.l1LabelOffset;
+    const [ox, oy] = (offsetTable && offsetTable[prefCode]) || [0, 0];
     return { x: base.x + ox, y: base.y + oy };
   }
 
@@ -940,47 +941,67 @@
 
       labelsLayer.appendChild(summaryG);
 
-      // L1（日本全圖）：使用統一的都道府縣主島幾何中心 + 偏移定位
+      // L1（日本全圖）：中文／日文採深色圓角膠囊；英文採高對比白描邊文字＋長字自適應縮放，避免膠囊過寬互撞
       PREFECTURES.forEach((p) => {
         const { x: cx, y: cy } = getPrefLabelPos(p.prefCode);
         const shortPref = tPref(p.prefCode);
         const isEn = state.lang === "en";
-        const fontSize = isEn
-          ? p.prefCode === "01" ? 18 : 11
-          : p.prefCode === "01" ? 28 : shortPref.length >= 3 ? 15.5 : 18;
-        const padX = isEn ? 5 : p.prefCode === "01" ? 12 : 7;
-        const badgeW = isEn ? Math.round(shortPref.length * fontSize * 0.62 + padX * 2) : shortPref.length * fontSize + padX * 2;
-        const badgeH = Math.round(fontSize * 1.4);
 
-        const g = createSvgEl("g", { class: "l2-badge" });
-        g.appendChild(
-          createSvgEl("rect", {
-            x: cx - badgeW / 2,
-            y: cy - badgeH / 2,
-            width: badgeW,
-            height: badgeH,
-            rx: 7,
-            ry: 7,
-            fill: "rgba(30, 41, 59, 0.92)",
-            stroke: "#FFFFFF",
-            "stroke-width": 1.3
-          })
-        );
-        const text = createSvgEl("text", {
-          x: cx,
-          y: cy,
-          fill: "#FFFFFF",
-          "font-size": fontSize,
-          "font-weight": 800,
-          class: "tile-label"
-        });
-        text.textContent = shortPref;
-        g.appendChild(text);
-        g.addEventListener("click", (e) => {
-          e.stopPropagation();
-          goToL2(p.group);
-        });
-        labelsLayer.appendChild(g);
+        if (isEn) {
+          let fontSize = 15.5;
+          if (p.prefCode === "01") fontSize = 26;
+          else if (shortPref.length >= 8) fontSize = 12.5;
+          else if (shortPref.length >= 6) fontSize = 14.2;
+
+          const text = createSvgEl("text", {
+            x: cx,
+            y: cy,
+            "font-size": fontSize,
+            class: "l1-pref-label",
+            style: "cursor:pointer; pointer-events:auto;"
+          });
+          text.textContent = shortPref;
+          text.addEventListener("click", (e) => {
+            e.stopPropagation();
+            goToL2(p.group);
+          });
+          labelsLayer.appendChild(text);
+        } else {
+          const fontSize = p.prefCode === "01" ? 28 : shortPref.length >= 3 ? 15.5 : 18;
+          const padX = p.prefCode === "01" ? 12 : 7;
+          const badgeW = shortPref.length * fontSize + padX * 2;
+          const badgeH = Math.round(fontSize * 1.4);
+
+          const g = createSvgEl("g", { class: "l2-badge" });
+          g.appendChild(
+            createSvgEl("rect", {
+              x: cx - badgeW / 2,
+              y: cy - badgeH / 2,
+              width: badgeW,
+              height: badgeH,
+              rx: 7,
+              ry: 7,
+              fill: "rgba(30, 41, 59, 0.92)",
+              stroke: "#FFFFFF",
+              "stroke-width": 1.3
+            })
+          );
+          const text = createSvgEl("text", {
+            x: cx,
+            y: cy,
+            fill: "#FFFFFF",
+            "font-size": fontSize,
+            "font-weight": 800,
+            class: "tile-label"
+          });
+          text.textContent = shortPref;
+          g.appendChild(text);
+          g.addEventListener("click", (e) => {
+            e.stopPropagation();
+            goToL2(p.group);
+          });
+          labelsLayer.appendChild(g);
+        }
       });
     } else if (state.zoomLevel === 2 && state.activeGroup) {
       // L2：改用與 L1 完全一致的「都道府縣主島幾何中心 + 偏移」定位

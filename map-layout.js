@@ -200,6 +200,34 @@ window.SEIKEN_MAP_LAYOUT = {
     "41": [-10, 4]    // 佐賀
   },
 
+  // 英文語系專用 L1 密集縣市偏移 [dx, dy]（減少長英文字重疊）
+  l1LabelOffsetEn: {
+    "05": [-8, 0],    // Akita
+    "03": [10, 0],    // Iwate
+    "11": [-2, -8],   // Saitama
+    "12": [18, 8],    // Chiba
+    "13": [-2, 0],    // Tokyo
+    "14": [-6, 12],   // Kanagawa
+    "17": [4, -12],   // Ishikawa
+    "18": [-12, 6],   // Fukui
+    "25": [12, -8],   // Shiga
+    "26": [-2, -14],  // Kyoto
+    "27": [-8, 2],    // Osaka
+    "28": [-18, -2],  // Hyogo
+    "29": [14, 8],    // Nara
+    "30": [-6, 18],   // Wakayama
+    "33": [10, -4],   // Okayama
+    "34": [4, 2],     // Hiroshima
+    "35": [-14, 4],   // Yamaguchi
+    "36": [12, 6],    // Tokushima
+    "37": [0, -10],   // Kagawa
+    "40": [10, -8],   // Fukuoka
+    "41": [-12, 4],   // Saga
+    "43": [-10, -2],  // Kumamoto
+    "45": [12, 4],    // Miyazaki
+    "46": [-6, 12]    // Kagoshima
+  },
+
   // 146 區方塊網格座標 [col, row, colSpan, rowSpan]
   tiles: {
     // ===== 北海道 (15) =====
