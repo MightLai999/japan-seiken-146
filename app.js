@@ -128,12 +128,13 @@
     tableSearch: "",
     onlyCustomSplit: false,
     pickerTarget: null,
-    // 嚴格三段級距
+    // 嚴格三段級距 + 微調縮放倍率
     zoomLevel: 1,
     activeGroup: null,
     activePrefCode: null,
     lastGroup: "關東",
     lastPrefByGroup: {},
+    userZoomMul: 1,
     // 容器動態寬高（由 ResizeObserver 更新）
     containerW: 960,
     containerH: 720
@@ -230,6 +231,12 @@
     document.getElementById("table-search").placeholder = t("searchPlaceholder");
     const fbMsgEl = document.getElementById("fb-msg");
     if (fbMsgEl) fbMsgEl.placeholder = t("fbPlaceholder");
+    const zIn = document.getElementById("btn-map-zoom-in");
+    const zOut = document.getElementById("btn-map-zoom-out");
+    const zFit = document.getElementById("btn-map-zoom-fit");
+    if (zIn) zIn.title = t("zoomInTitle");
+    if (zOut) zOut.title = t("zoomOutTitle");
+    if (zFit) zFit.title = t("zoomFitTitle");
     document.querySelectorAll(".lang-pill").forEach((pill) => {
       pill.classList.toggle("active", pill.dataset.lang === state.lang);
     });
@@ -598,10 +605,15 @@
     bbox.width = bbox.maxX - bbox.minX;
     bbox.height = bbox.maxY - bbox.minY;
 
-    // 上下預留 10%（可用 80%）、左右預留 9%（可用 82%）安全留白
+    // 上下預留 10%（可用 80%）、左右預留 9%（可用 82%）安全留白；L3 限制最大縮放倍率避免小縣市過度放大
     const usableW = vw * 0.82;
     const usableH = vh * 0.8;
-    const scale = Math.min(usableW / bbox.width, usableH / bbox.height);
+    let baseScale = Math.min(usableW / bbox.width, usableH / bbox.height);
+    if (state.zoomLevel === 3) {
+      const maxL3Scale = Math.min(vw, vh) / 165;
+      baseScale = Math.min(baseScale, maxL3Scale);
+    }
+    const scale = baseScale * (state.userZoomMul || 1);
     const cx = (bbox.minX + bbox.maxX) / 2;
     const cy = (bbox.minY + bbox.maxY) / 2;
     const tx = vw / 2 - cx * scale;
@@ -614,6 +626,7 @@
     state.zoomLevel = 1;
     state.activeGroup = null;
     state.activePrefCode = null;
+    state.userZoomMul = 1;
     renderMapAndNav();
   }
 
@@ -623,6 +636,7 @@
     state.activeGroup = groupName;
     state.activePrefCode = null;
     state.lastGroup = groupName;
+    state.userZoomMul = 1;
     renderMapAndNav();
   }
 
@@ -635,6 +649,7 @@
     state.activePrefCode = prefCode;
     state.lastGroup = pref.group;
     state.lastPrefByGroup[pref.group] = prefCode;
+    state.userZoomMul = 1;
     renderMapAndNav();
   }
 
@@ -1335,6 +1350,7 @@
         updateHighlightPill();
         renderMap();
         renderStatsAndLegend();
+        showToast(t("toastSaved"));
       });
       legendList.appendChild(item);
     });
@@ -1393,6 +1409,7 @@
         }
         closePicker();
         renderAll();
+        showToast(t("toastSaved"));
       });
       pickerOptions.appendChild(btn);
     });
@@ -1459,6 +1476,13 @@
     const tbody = document.getElementById("region-table-body");
     tbody.innerHTML = "";
 
+    if (filtered.length === 0) {
+      const emptyTr = document.createElement("tr");
+      emptyTr.innerHTML = `<td colspan="7" class="table-empty-cell">${t("tableEmpty")}</td>`;
+      tbody.appendChild(emptyTr);
+      return;
+    }
+
     filtered.forEach((r) => {
       const lvl = getSubRegionLevel(r.id);
       const lvlInfo = LEVEL_MAP[lvl];
@@ -1503,6 +1527,7 @@
         select.style.color = info.textColor;
         renderMap();
         renderStatsAndLegend();
+        showToast(t("toastSaved"));
       });
 
       tr.lastElementChild.appendChild(select);
@@ -1705,8 +1730,8 @@
   }
 
   function initEvents() {
-    // 左右懸浮毛玻璃面板收摺／展開
-    let rightWasHidden = window.innerWidth < 900;
+    // 左右懸浮毛玻璃面板收摺／展開（1024px 以下預設雙面板收合，避免遮擋地圖與表格）
+    let rightWasHidden = window.innerWidth <= 1024;
     const setLeftCollapsed = (collapsed) => {
       panelLeft.classList.toggle("hidden", collapsed);
       btnShowLeft.classList.toggle("hidden", !collapsed);
@@ -1716,12 +1741,29 @@
       panelRight.classList.toggle("hidden", collapsed);
       btnShowRight.classList.toggle("hidden", !collapsed);
     };
-    if (window.innerWidth < 900) setRightCollapsed(true);
+    if (window.innerWidth <= 1024) {
+      setLeftCollapsed(true);
+      setRightCollapsed(true);
+    }
 
     document.getElementById("btn-hide-left").addEventListener("click", () => setLeftCollapsed(true));
     btnShowLeft.addEventListener("click", () => setLeftCollapsed(false));
     document.getElementById("btn-hide-right").addEventListener("click", () => setRightCollapsed(true));
     btnShowRight.addEventListener("click", () => setRightCollapsed(false));
+
+    // 地圖右下角微調縮放控制（+ / - / Fit）
+    document.getElementById("btn-map-zoom-in").addEventListener("click", () => {
+      state.userZoomMul = Math.min(2.4, +(state.userZoomMul * 1.2).toFixed(2));
+      renderMap();
+    });
+    document.getElementById("btn-map-zoom-out").addEventListener("click", () => {
+      state.userZoomMul = Math.max(0.65, +(state.userZoomMul / 1.2).toFixed(2));
+      renderMap();
+    });
+    document.getElementById("btn-map-zoom-fit").addEventListener("click", () => {
+      state.userZoomMul = 1;
+      renderMap();
+    });
 
     // Nav tabs
     document.querySelectorAll(".nav-tab").forEach((tab) => {
@@ -1883,15 +1925,24 @@
     });
     document.getElementById("btn-reset").addEventListener("click", () => {
       closeSettingsPopover();
-      if (confirm("確定要清除所有細分區與都道府縣評分資料嗎？此操作無法復原。")) {
+      if (window.confirm(t("confirmReset"))) {
+        state.isViewingShared = false;
+        sharedBannerEl.classList.add("hidden");
+        btnShowShared.classList.add("hidden");
         state.subRegionScores = {};
         state.prefectureScores = {};
-        saveSubRegionScores();
-        savePrefectureScores();
+        localStorage.removeItem(SUB_STORAGE_KEY);
+        localStorage.removeItem(PREF_STORAGE_KEY);
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+        try {
+          history.replaceState(null, "", window.location.href.split("#")[0]);
+        } catch {
+          window.location.hash = "";
+        }
         state.highlightLevel = null;
         updateHighlightPill();
         renderAll();
-        showToast("已重置所有評分資料");
+        showToast(t("toastReset"));
       }
     });
 

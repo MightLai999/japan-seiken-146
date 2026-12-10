@@ -43,6 +43,13 @@
         <span><strong>●</strong> <span data-i18n="cityLegendMajor">主要・政令市</span></span>
         <span><strong>○</strong> <span data-i18n="cityLegendMinor">次要都市</span></span>
       </div>
+
+      <!-- 地圖微調縮放控制（右下角） -->
+      <div class="map-zoom-controls" aria-label="Zoom Controls">
+        <button id="btn-map-zoom-in" class="mz-btn" title="放大地圖">＋</button>
+        <button id="btn-map-zoom-out" class="mz-btn" title="縮小地圖">－</button>
+        <button id="btn-map-zoom-fit" class="mz-btn mz-fit" title="重設視角 (Fit)">Fit</button>
+      </div>
     </div>
   </section>
 
@@ -109,7 +116,7 @@
     <div class="glass-body glass-scroll">
       <!-- 計分模式切換（左右並排雙按鈕，精簡無數值徽章） -->
       <div class="glass-section">
-        <div class="mode-switch" role="group" aria-label="檢視模式切換">
+        <div class="mode-switch" role="group" aria-label="Scoring Mode">
           <button id="btn-mode-detail" class="mode-btn active" data-mode="detail">
             <span data-i18n="modeDetail">制縣PLUS (146分區)</span>
           </button>
@@ -183,6 +190,7 @@
             </label>
           </div>
           <button id="btn-reset" class="gbtn gbtn-danger gbtn-full" data-i18n="resetBtn">🗑️ 重置所有評分</button>
+          <p class="local-notice" data-i18n="localOnlyNotice">資料僅存於本機瀏覽器，更換裝置不會自動同步</p>
         </div>
       </div>
     </div>

@@ -420,9 +420,9 @@ window.SEIKEN_MAP_LAYOUT = {
     "HK-13": [{ name: "小樽", tier: 3, rx: 0.55, ry: 0.32 }, { name: "二世古", tier: 3, rx: 0.45, ry: 0.72 }],
     "HK-15": [{ name: "根室", tier: 3, rx: 0.55, ry: 0.6 }],
 
-    "TH-01": [{ name: "弘前", tier: 2, rx: 0.5, ry: 0.62 }],
+    "TH-01": [{ name: "青森", tier: 1, rx: 0.62, ry: 0.35 }, { name: "弘前", tier: 2, rx: 0.42, ry: 0.72 }],
     "TH-02": [{ name: "大間", tier: 3, rx: 0.5, ry: 0.35 }],
-    "TH-03": [{ name: "青森", tier: 1, rx: 0.32, ry: 0.42 }, { name: "八戶", tier: 2, rx: 0.72, ry: 0.68 }],
+    "TH-03": [{ name: "八戶", tier: 2, rx: 0.62, ry: 0.6 }],
     "TH-04": [{ name: "盛岡", tier: 1, rx: 0.5, ry: 0.35 }, { name: "平泉", tier: 3, rx: 0.5, ry: 0.78 }],
     "TH-05": [{ name: "宮古", tier: 3, rx: 0.5, ry: 0.6 }],
     "TH-06": [{ name: "釜石", tier: 3, rx: 0.5, ry: 0.5 }],

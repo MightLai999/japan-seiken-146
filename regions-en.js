@@ -16,9 +16,9 @@ window.SEIKEN_REGIONS_EN = {
   "HK-14": { name: "Hiyama", landmarks: "Esashi, Okushiri Island, Kaminokuni", note: "South-West Sea of Japan Coast (JMA Primary Area)" },
   "HK-15": { name: "Nemuro", landmarks: "Nemuro, Cape Nosappu, Rausu", note: "Easternmost Hokkaido (JMA Primary Area)" },
 
-  "TH-01": { name: "Tsugaru", landmarks: "Hirosaki, Goshogawara, Tsugaru Peninsula", note: "JMA Primary Area" },
+  "TH-01": { name: "Tsugaru", landmarks: "Aomori, Hirosaki, Goshogawara, Tsugaru Peninsula", note: "JMA Primary Area" },
   "TH-02": { name: "Shimokita", landmarks: "Mutsu, Oma, Shimokita Peninsula", note: "JMA Primary Area" },
-  "TH-03": { name: "Sanpachi-Kamikita", landmarks: "Aomori, Hachinohe, Towada, Oirase Gorge", note: "JMA Primary Area" },
+  "TH-03": { name: "Sanpachi-Kamikita", landmarks: "Hachinohe, Towada, Oirase Gorge, Misawa", note: "JMA Primary Area" },
   "TH-04": { name: "Inland Iwate", landmarks: "Morioka, Hanamaki, Kitakami, Hiraizumi", note: "JMA Primary Area" },
   "TH-05": { name: "Northern Coast", landmarks: "Kuji, Miyako, Iwaizumi", note: "JMA Primary Area" },
   "TH-06": { name: "Southern Coast", landmarks: "Kamaishi, Ofunato, Rikuzentakata", note: "JMA Primary Area" },
