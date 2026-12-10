@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>日本制縣PLUS</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 單列精簡頂部導覽列（≤52px） -->
+  <header class="navbar">
+    <div class="navbar-left">
+      <div class="brand">
+        <span class="brand-badge">JP</span>
+        <h1 class="brand-title">日本制縣PLUS</h1>
+      </div>
+      <div class="nav-divider" id="map-nav-divider"></div>
+      <div class="zoom-nav" id="map-zoom-nav">
+        <div class="breadcrumb" id="zoom-breadcrumb" aria-label="地圖級距導覽"></div>
+        <div class="level-step-btns">
+          <button id="btn-level-up" class="step-btn" title="回到上一層">▲</button>
+          <button id="btn-level-down" class="step-btn" title="進入下一層">▼</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="navbar-center" id="map-mode-switch-wrap">
+      <div class="mode-switch" role="group" aria-label="檢視模式切換">
+        <button id="btn-mode-detail" class="mode-btn active" data-mode="detail">
+          146 細分
+          <span class="mode-badge" id="badge-detail-max">730</span>
+        </button>
+        <button id="btn-mode-pref" class="mode-btn" data-mode="pref">
+          47 縣市
+          <span class="mode-badge">235</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="navbar-right">
+      <nav class="nav-tabs" role="tablist">
+        <button class="nav-tab active" data-page="map" role="tab" aria-selected="true">地圖</button>
+        <button class="nav-tab" data-page="table" role="tab" aria-selected="false">分區基準</button>
+      </nav>
+      <button id="btn-share-url" class="btn btn-primary btn-compact" title="產生並複製分享網址">
+        🔗 分享網址
+      </button>
+      <div class="settings-wrap">
+        <button id="btn-settings-toggle" class="btn btn-secondary btn-compact" aria-expanded="false">
+          ⚙️ 匯出與設定
+        </button>
+        <div id="settings-popover" class="settings-popover hidden" role="dialog" aria-label="匯出與設定">
+          <div class="popover-section">
+            <div class="popover-label-row">
+              <label for="nickname-input" class="popover-label">自訂分享圖標題／暱稱</label>
+              <span id="nickname-counter" class="nickname-counter">0 / 24</span>
+            </div>
+            <input
+              type="text"
+              id="nickname-input"
+              class="nickname-input"
+              placeholder="最多 24 半形字（12 全形字）"
+            />
+          </div>
+          <div class="popover-actions">
+            <button id="btn-export-png" class="btn btn-primary btn-full">📸 匯出分享圖 (PNG)</button>
+            <button id="btn-export-json" class="btn btn-secondary btn-full">💾 匯出雙軌 JSON 備份</button>
+            <label class="btn btn-secondary btn-full file-label">
+              📂 匯入 JSON 備份
+              <input type="file" id="input-import-json" accept=".json,application/json" hidden />
+            </label>
+            <button id="btn-reset" class="btn btn-danger btn-full">🗑️ 重置所有評分</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-shell">
+    <!-- ==================== 頁面 1：制縣地圖（100vh 一屏免滾動） ==================== -->
+    <section id="page-map" class="page page-map active">
+      <div id="shared-banner" class="shared-banner hidden">
+        <span>🔗 目前正在檢視分享地圖（已保留您的本地紀錄，不會自動覆蓋）</span>
+        <div class="shared-banner-actions">
+          <button id="btn-apply-shared" class="btn btn-primary btn-compact">套用並儲存為我的紀錄</button>
+          <button id="btn-exit-shared" class="btn btn-secondary btn-compact">返回我的紀錄</button>
+        </div>
+      </div>
+      <div class="map-workspace">
+        <!-- 地圖區（自動填滿剩餘寬高） -->
+        <div class="map-panel card">
+          <div class="map-svg-wrap" id="map-svg-wrap">
+            <span id="highlight-indicator" class="highlight-pill floating-pill hidden">
+              篩選高亮：<strong id="highlight-label"></strong>
+              <button id="btn-clear-highlight" class="pill-close" title="清除高亮">✕</button>
+            </span>
+            <div id="city-legend" class="city-legend hidden" aria-label="L3 都市符號圖例">
+              <span><strong>◎</strong> 縣治</span>
+              <span><strong>●</strong> 主要・政令市</span>
+              <span><strong>○</strong> 次要都市</span>
+            </div>
+            <svg id="japan-map" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="日本制縣等級地圖"></svg>
+          </div>
+        </div>
+
+        <!-- 右側精簡統計與圖例卡 -->
+        <aside class="stats-panel">
+          <div class="card score-card">
+            <div class="score-top">
+              <div>
+                <div class="score-label" id="score-mode-label">細分區總分</div>
+                <div class="score-value">
+                  <span id="stat-score">0</span>
+                  <span class="score-max" id="stat-max-score">/ 730</span>
+                </div>
+              </div>
+              <div class="score-ring-wrap">
+                <div class="score-percent" id="stat-rate">0%</div>
+                <div class="score-rate-label">制霸率</div>
+              </div>
+            </div>
+            <div class="stat-grid">
+              <div class="stat-box">
+                <div class="stat-box-label">已踏足區域</div>
+                <div class="stat-box-val" id="stat-visited">0 / 146</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-box-label">住宿以上 (≥4)</div>
+                <div class="stat-box-val" id="stat-stayed">0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card legend-card">
+            <div class="legend-header">
+              <h2>評分等級圖例</h2>
+              <span class="legend-tip">點擊高亮</span>
+            </div>
+            <div id="legend-list" class="legend-list"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== 頁面 2：分區基準說明（內部可滾動） ==================== -->
+    <section id="page-table" class="page page-table">
+      <div class="table-scroll-inner">
+        <div class="card info-card">
+          <h2>日本制縣PLUS 分區設計基準與原則（共 146 區・滿分 730 分）</h2>
+          <div class="info-grid">
+            <div class="info-block">
+              <h3>🏛️ 官方骨幹基準</h3>
+              <p>
+                以<strong>日本氣象廳「一次細分区域（気象警報・注意報發表區域）」</strong>為核心基準，貼近日本現代鐵道交通網、地形阻隔與日常氣象生活圈。
+              </p>
+            </div>
+            <div class="info-block">
+              <h3>✈️ 觀光與離島生活圈微調</h3>
+              <p>針對旅遊體感差異極大與跨海離島進行精準細分（涵蓋東京都、長野縣、兵庫縣、廣島縣、香川縣及北海道／九州離島），完整定案為 146 區。</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card filter-card">
+          <div class="region-tabs" id="region-tabs"></div>
+          <div class="filter-controls">
+            <div class="search-wrap">
+              <span class="search-icon">🔍</span>
+              <input
+                type="text"
+                id="table-search"
+                class="search-input"
+                placeholder="搜尋都道府縣、分區名稱或代表地標（例：妙高、白川鄉、輕井澤）..."
+              />
+            </div>
+            <label class="toggle-label">
+              <input type="checkbox" id="filter-custom-split" />
+              <span>僅顯示觀光／離島微調分區</span>
+            </label>
+            <div class="filter-count" id="table-result-count">顯示 146 筆</div>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="region-table">
+              <thead>
+                <tr>
+                  <th>分區編號</th>
+                  <th>八大地區</th>
+                  <th>都道府縣</th>
+                  <th>分區名稱</th>
+                  <th>主要涵蓋市町村／代表地點</th>
+                  <th>分割基準備註</th>
+                  <th>我的足跡等級</th>
+                </tr>
+              </thead>
+              <tbody id="region-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 評分彈出選單 -->
+  <div id="picker-backdrop" class="picker-backdrop hidden"></div>
+  <div id="level-picker" class="level-picker hidden" role="dialog" aria-modal="true">
+    <div class="picker-header">
+      <div>
+        <div class="picker-title" id="picker-title">新潟縣 - 上越</div>
+        <div class="picker-landmarks" id="picker-landmarks"></div>
+      </div>
+      <button id="picker-close" class="picker-close" aria-label="關閉">✕</button>
+    </div>
+    <div id="picker-note" class="picker-note"></div>
+    <div id="picker-options" class="picker-options"></div>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="data.js"></script>
+  <script src="map-layout.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
